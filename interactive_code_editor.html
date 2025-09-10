@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>实时代码编辑器与预览</title>
+  <!-- 引入CodeMirror库 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/dracula.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/htmlmixed/htmlmixed.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/xml/xml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/javascript/javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/css/css.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Arial', sans-serif;
+      background-color: #2D3748;
+      color: #E2E8F0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .header {
+      background-color: #1A202C;
+      padding: 15px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #4A5568;
+    }
+    
+    .header h1 {
+      color: #4299E1;
+      font-size: 24px;
+    }
+    
+    .controls {
+      display: flex;
+      gap: 10px;
+    }
+    
+    .btn {
+      background-color: #4299E1;
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background-color 0.3s;
+    }
+    
+    .btn:hover {
+      background-color: #3182CE;
+    }
+    
+    .container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+    
+    .editor-container {
+      flex: 1;
+      border-right: 1px solid #4A5568;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .preview-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .section-header {
+      background-color: #2D3748;
+      padding: 10px 15px;
+      border-bottom: 1px solid #4A5568;
+      font-size: 16px;
+      color: #63B3ED;
+    }
+    
+    .editor-content {
+      flex: 1;
+      overflow: auto;
+    }
+    
+    .preview-content {
+      flex: 1;
+      overflow: auto;
+      background-color: white;
+    }
+    
+    /* CodeMirror 自定义样式 */
+    .CodeMirror {
+      height: 100%;
+      font-size: 16px;
+    }
+    
+    /* 预览框架样式 */
+    #preview-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+    
+    /* 响应式设计 */
+    @media (max-width: 768px) {
+      .container {
+        flex-direction: column;
+      }
+      
+      .editor-container, .preview-container {
+        flex: none;
+        height: 50%;
+      }
+      
+      .editor-container {
+        border-right: none;
+        border-bottom: 1px solid #4A5568;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>实时代码编辑器与预览</h1>
+    <div class="controls">
+      <button class="btn" id="reset-btn">重置代码</button>
+      <button class="btn" id="download-btn">下载HTML</button>
+    </div>
+  </div>
+  
+  <div class="container">
+    <div class="editor-container">
+      <div class="section-header">编辑区</div>
+      <div class="editor-content">
+        <textarea id="code-editor"></textarea>
+      </div>
+    </div>
+    
+    <div class="preview-container">
+      <div class="section-header">预览区</div>
+      <div class="preview-content">
+        <iframe id="preview-frame"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 初始代码模板
+    const defaultCode = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>我的网页</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background-color: #f0f0f0;
+    }
+    
+    h1 {
+      color: #2c3e50;
+      text-align: center;
+    }
+    
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background-color: white;
+      padding: 20px;
+      border-radius: 5px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    
+    button {
+      background-color: #3498db;
+      color: white;
+      border: none;
+      padding: 10px 15px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    
+    button:hover {
+      background-color: #2980b9;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>欢迎使用实时代码编辑器</h1>
+    <p>这是一个简单的示例页面。您可以在左侧编辑代码，右侧会实时显示效果。</p>
+    <p>试试修改这些内容，或者添加新的HTML元素和样式！</p>
+    <button id="demo-btn" onclick="showMessage()">点击我</button>
+  </div>
+
+  <script>
+    function showMessage() {
+      alert('你好！这是一个交互示例。');
+    }
+  <\/script>
+</body>
+</html>`;
+
+    // 初始化CodeMirror编辑器
+    const editor = CodeMirror.fromTextArea(document.getElementById('code-editor'), {
+      mode: 'htmlmixed',
+      theme: 'dracula',
+      lineNumbers: true,
+      autoCloseTags: true,
+      autoCloseBrackets: true,
+      matchBrackets: true,
+      indentUnit: 2,
+      tabSize: 2,
+      lineWrapping: true
+    });
+
+    // 设置初始代码
+    editor.setValue(defaultCode);
+
+    // 获取预览框架
+    const previewFrame = document.getElementById('preview-frame');
+    
+    // 更新预览函数
+    function updatePreview() {
+      const code = editor.getValue();
+      const previewDocument = previewFrame.contentDocument || previewFrame.contentWindow.document;
+      previewDocument.open();
+      previewDocument.write(code);
+      previewDocument.close();
+    }
+
+    // 监听编辑器变化，实时更新预览
+    editor.on('change', updatePreview);
+
+    // 初始化预览
+    updatePreview();
+
+    // 重置按钮功能
+    document.getElementById('reset-btn').addEventListener('click', function() {
+      if (confirm('确定要重置代码吗？所有更改将丢失。')) {
+        editor.setValue(defaultCode);
+      }
+    });
+
+    // 下载HTML功能
+    document.getElementById('download-btn').addEventListener('click', function() {
+      const code = editor.getValue();
+      const blob = new Blob([code], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'my_webpage.html';
+      document.body.appendChild(a);
+      a.click();
+      
+      setTimeout(function() {
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+      }, 0);
+    });
+  </script>
+</body>
+</html>
+
